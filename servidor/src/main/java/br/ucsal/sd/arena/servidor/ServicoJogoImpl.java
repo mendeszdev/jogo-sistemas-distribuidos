@@ -13,7 +13,7 @@ import br.ucsal.sd.arena.compartilhado.excecao.NomeEmUsoException;
 import br.ucsal.sd.arena.compartilhado.excecao.SessaoInvalidaException;
 import br.ucsal.sd.arena.compartilhado.remoto.ClienteCallback;
 import br.ucsal.sd.arena.compartilhado.remoto.ServicoJogo;
-import br.ucsal.sd.arena.compartilhado.excecao.PartidaInexistenteException;
+
 import java.rmi.RemoteException;
 import java.rmi.server.UnicastRemoteObject;
 import java.util.ArrayDeque;
@@ -60,9 +60,8 @@ public class ServicoJogoImpl extends UnicastRemoteObject implements ServicoJogo 
         String token = UUID.randomUUID().toString();
 
         if (tokenPorNome.putIfAbsent(nomeLimpo.toLowerCase(Locale.ROOT), token) != null) {
-            throw new NomeEmUsoException("O nome \"" + nomeLimpo + "\" já está em uso. Escolha outro.");
+            throw new NomeEmUsoException("Nome já em uso: " + nomeLimpo);
         }
-
         SessaoJogador sessao = new SessaoJogador(nomeLimpo, token, callback);
         lobbyLock.lock();
         try {
@@ -103,7 +102,7 @@ public class ServicoJogoImpl extends UnicastRemoteObject implements ServicoJogo 
         lobbyLock.lock();
         try {
             if (!sessao.trocarStatus(StatusJogador.LIVRE, StatusJogador.EM_FILA)) {
-                throw new JogadorJaEmPartidaException("Você já está na fila ou em uma partida.");
+                throw new JogadorJaEmPartidaException("Jogador já está na fila ou em partida");
             }
             fila.addLast(sessao);
             parear();
@@ -129,21 +128,19 @@ public class ServicoJogoImpl extends UnicastRemoteObject implements ServicoJogo 
 
     @Override
     public void escolherCriatura(String token, int idCriatura) throws RemoteException, SessaoInvalidaException,
-            PartidaInexistenteException, FaseInvalidaException, CriaturaIndisponivelException,
-            LimiteDeEscolhasException {
+            FaseInvalidaException, CriaturaIndisponivelException, LimiteDeEscolhasException {
         SessaoJogador sessao = exigirSessao(token);
         Partida partida = sessao.getPartida();
         if (partida == null) {
-            throw new PartidaInexistenteException("Você não está em uma partida. Ela pode ter sido encerrada.");
+            throw new FaseInvalidaException("Jogador não está em uma partida");
         }
         partida.escolherCriatura(sessao, idCriatura);
     }
 
     @Override
     public void enviarAcao(String token, Acao acao) throws RemoteException, SessaoInvalidaException,
-            PartidaInexistenteException, FaseInvalidaException, ForaDaRodadaException, AcaoInvalidaException {
-        // TODO card 19: se sessao.getPartida() == null, lançar PartidaInexistenteException (como em escolherCriatura);
-        //  com a Partida (cards 14/15), obter a RodadaSimultanea corrente da partida do token e
+            FaseInvalidaException, ForaDaRodadaException, AcaoInvalidaException {
+        // TODO card 19: com a Partida (cards 14/15), obter a RodadaSimultanea corrente da partida do token e
         //  chamar rodada.registrarAcao(token, acao); os callbacks saem fora do lock (ver RodadaSimultanea).
         throw new UnsupportedOperationException("TODO card 19");
     }
@@ -185,7 +182,7 @@ public class ServicoJogoImpl extends UnicastRemoteObject implements ServicoJogo 
     private SessaoJogador exigirSessao(String token) throws SessaoInvalidaException {
         SessaoJogador sessao = token == null ? null : sessoes.get(token);
         if (sessao == null) {
-            throw new SessaoInvalidaException("Sua sessão é inválida ou expirou. Conecte-se novamente.");
+            throw new SessaoInvalidaException("Sessão inválida");
         }
         return sessao;
     }
