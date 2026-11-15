@@ -1,7 +1,7 @@
 package br.ucsal.sd.arena.cliente.ui;
 
 import br.ucsal.sd.arena.cliente.rede.ConexaoServidor;
-import br.ucsal.sd.arena.compartilhado.excecao.NomeEmUsoException;
+import br.ucsal.sd.arena.cliente.rede.TradutorErros;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
@@ -12,8 +12,6 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
-import java.rmi.NotBoundException;
-import java.rmi.RemoteException;
 import java.util.function.Consumer;
 
 /** Tela 1: conexão (IP, porta e nome). Ao conectar, entrega a {@link TelaLobby} já ligada ao servidor. */
@@ -101,12 +99,8 @@ public final class TelaConexao {
             try {
                 conexao.conectar(nome, lobby);
                 Platform.runLater(() -> aoConectar.accept(lobby));
-            } catch (NomeEmUsoException e) {
-                Platform.runLater(() -> falhar("Nome já em uso"));
-            } catch (NotBoundException | RemoteException e) {
-                Platform.runLater(() -> falhar("Servidor não encontrado"));
-            } catch (RuntimeException e) {
-                Platform.runLater(() -> falhar("Erro ao conectar: " + e.getMessage()));
+            } catch (Exception e) {
+                Platform.runLater(() -> falhar(TradutorErros.mensagem(e)));
             }
         }, "conectar-servidor");
         t.setDaemon(true);

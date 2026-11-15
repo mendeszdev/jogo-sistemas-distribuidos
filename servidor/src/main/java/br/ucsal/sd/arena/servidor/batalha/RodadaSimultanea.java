@@ -60,13 +60,13 @@ public final class RodadaSimultanea {
         Map<String, Acao> paraResolver = null;
         synchronized (lock) {
             if (fechada) {
-                throw new ForaDaRodadaException("Rodada " + numero + " já encerrada");
+                throw new ForaDaRodadaException("O tempo da rodada " + numero + " acabou.");
             }
             if (!tokenA.equals(token) && !tokenB.equals(token)) {
-                throw new ForaDaRodadaException("Jogador não pertence à rodada " + numero);
+                throw new ForaDaRodadaException("Você não participa da rodada " + numero + ".");
             }
             if (acoes.containsKey(token)) {
-                throw new ForaDaRodadaException("Ação já enviada nesta rodada");
+                throw new ForaDaRodadaException("Você já enviou sua ação nesta rodada.");
             }
             acoes.put(token, acao);
             if (acoes.size() == 2) {

@@ -15,7 +15,7 @@ import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
 import javafx.util.Duration;
-
+import br.ucsal.sd.arena.cliente.rede.TradutorErros;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -176,10 +176,9 @@ public final class TelaDraft {
                 erro = "Você já tem 3 criaturas";
             } catch (FaseInvalidaException e) {
                 erro = "O draft já terminou. Aguarde o servidor.";
-            } catch (SessaoInvalidaException e) {
-                erro = "Sessão expirada. Conecte-se novamente.";
-            } catch (Exception e) {
-                erro = "Falha de comunicação com o servidor.";
+            } catch (Exception e) { // sessão expirada, servidor fora do ar, erro inesperado
+                conexao.informarFalha(e); // conexão perdida abre a tela de reconexão
+                erro = TradutorErros.mensagem(e);
             }
             String mensagem = erro;
             Platform.runLater(() -> {

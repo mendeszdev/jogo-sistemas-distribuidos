@@ -110,15 +110,17 @@ public final class Partida {
             CriaturaIndisponivelException, LimiteDeEscolhasException {
         synchronized (lock) {
             if (!iniciada || fase != FasePartida.DRAFT) {
-                throw new FaseInvalidaException("A partida não está em draft ativo");
+                throw new FaseInvalidaException("O draft não está ativo nesta partida.");
             }
             Set<Integer> escolhas = escolhasDe(jogador);
-            if (pool.stream().noneMatch(c -> c.id() == idCriatura)
-                    || escolhasA.contains(idCriatura) || escolhasB.contains(idCriatura)) {
-                throw new CriaturaIndisponivelException("Criatura indisponível: " + idCriatura);
+            if (pool.stream().noneMatch(c -> c.id() == idCriatura)) {
+                throw new CriaturaIndisponivelException("Essa criatura não existe no pool desta partida.");
+            }
+            if (escolhasA.contains(idCriatura) || escolhasB.contains(idCriatura)) {
+                throw new CriaturaIndisponivelException("Essa criatura já foi escolhida por um dos jogadores.");
             }
             if (escolhas.size() == 3) {
-                throw new LimiteDeEscolhasException("O jogador já escolheu 3 criaturas");
+                throw new LimiteDeEscolhasException("Você já escolheu as 3 criaturas.");
             }
             escolhas.add(idCriatura);
             if (escolhasA.size() == 3 && escolhasB.size() == 3) terminarDraft();

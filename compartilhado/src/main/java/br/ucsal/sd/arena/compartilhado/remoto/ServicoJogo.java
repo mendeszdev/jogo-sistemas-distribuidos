@@ -1,5 +1,5 @@
 package br.ucsal.sd.arena.compartilhado.remoto;
-
+import br.ucsal.sd.arena.compartilhado.excecao.PartidaInexistenteException;
 import br.ucsal.sd.arena.compartilhado.dto.Acao;
 import br.ucsal.sd.arena.compartilhado.excecao.AcaoInvalidaException;
 import br.ucsal.sd.arena.compartilhado.excecao.CriaturaIndisponivelException;
@@ -26,6 +26,7 @@ public interface ServicoJogo extends Remote {
      *
      * @param nome     nome de exibição do jogador
      * @param callback objeto remoto do cliente para receber notificações do servidor
+     * * @throws PartidaInexistenteException  se o jogador não está em nenhuma partida
      * @return token de sessão, exigido em todas as demais chamadas
      * @throws NomeEmUsoException se já existe uma sessão ativa com esse nome
      */
@@ -70,18 +71,20 @@ public interface ServicoJogo extends Remote {
      * @throws LimiteDeEscolhasException     se o jogador já tem o máximo de criaturas
      */
     void escolherCriatura(String token, int idCriatura) throws RemoteException, SessaoInvalidaException,
-            FaseInvalidaException, CriaturaIndisponivelException, LimiteDeEscolhasException;
+            PartidaInexistenteException, FaseInvalidaException, CriaturaIndisponivelException, LimiteDeEscolhasException;
 
     /**
      * Chamado uma vez por rodada de batalha com a ação escolhida (atacar ou trocar).
      *
      * @throws SessaoInvalidaException se o token não corresponde a uma sessão ativa
+     * @throws PartidaInexistenteException se o jogador não está em nenhuma partida
      * @throws FaseInvalidaException   se a partida do jogador não está na fase de batalha
      * @throws ForaDaRodadaException   se o jogador já enviou ação nesta rodada ou o tempo esgotou
      * @throws AcaoInvalidaException   se o índice do ataque/reserva é inválido ou a reserva está derrotada
      */
     void enviarAcao(String token, Acao acao) throws RemoteException, SessaoInvalidaException,
-            FaseInvalidaException, ForaDaRodadaException, AcaoInvalidaException;
+            PartidaInexistenteException, FaseInvalidaException, ForaDaRodadaException, AcaoInvalidaException;
+
 
     /**
      * Chamado periodicamente pelo cliente para provar que continua vivo.

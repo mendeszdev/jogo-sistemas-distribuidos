@@ -1,6 +1,9 @@
 package br.ucsal.sd.arena.cliente;
 
+import br.ucsal.sd.arena.cliente.rede.ConexaoServidor;
+import br.ucsal.sd.arena.cliente.rede.ConfiguracaoRmiCliente;
 import br.ucsal.sd.arena.cliente.ui.TelaConexao;
+import br.ucsal.sd.arena.cliente.ui.TelaReconexao;
 import br.ucsal.sd.arena.cliente.ui.TelaLobby;
 import br.ucsal.sd.arena.cliente.ui.TelaDraft;
 import br.ucsal.sd.arena.cliente.ui.TelaBatalha;
@@ -8,6 +11,7 @@ import br.ucsal.sd.arena.compartilhado.dto.Criatura;
 import java.util.List;
 import br.ucsal.sd.arena.compartilhado.dto.EstadoBatalha;
 import br.ucsal.sd.arena.compartilhado.dto.PartidaInfo;
+import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.scene.control.Label;
 import javafx.scene.layout.VBox;
@@ -41,6 +45,7 @@ public class ClienteApp extends Application {
 
     private void mostrarLobby(TelaLobby lobby) {
         lobbyAtual = lobby;
+        lobby.getConexao().setAoPerderConexao(() -> Platform.runLater(() -> mostrarReconexao(lobby)));
         lobby.setAoSair(this::mostrarConexao);
         lobby.setAoPartidaEncontrada(this::mostrarDraft);
         lobby.setAoDraftAtualizado(estado -> {
@@ -58,6 +63,24 @@ public class ClienteApp extends Application {
                     + (resultado.porWO() ? " (W.O.)" : ""));
         });
         trocarTela(lobby.getRaiz());
+    }
+
+    /** Conexão perdida (heartbeat ou chamada remota): oferece reconectar ou voltar ao início. */
+    private void mostrarReconexao(TelaLobby lobby) {
+        if (lobbyAtual != lobby) {
+            return; // aviso atrasado de uma conexão que já foi descartada
+        }
+        ConexaoServidor antiga = lobby.getConexao();
+        encerrarDraft();
+        encerrarBatalha();
+        lobbyAtual = null;
+        // Libera o que ficou da sessão antiga sem travar a interface (pode demorar se o servidor não responde).
+        Thread limpeza = new Thread(antiga::desconectar, "limpar-conexao-antiga");
+        limpeza.setDaemon(true);
+        limpeza.start();
+        TelaReconexao tela = new TelaReconexao(antiga.getHost(), antiga.getPorta(), antiga.getIpLocal(),
+                lobby.getNome(), this::mostrarLobby, this::mostrarConexao);
+        trocarTela(tela.getRaiz());
     }
 
     private void mostrarDraft(PartidaInfo info) {
@@ -114,6 +137,7 @@ public class ClienteApp extends Application {
     }
 
     public static void main(String[] args) {
+        ConfiguracaoRmiCliente.aplicar(); // timeouts do RMI: antes de qualquer uso do RMI
         launch(args);
     }
 }

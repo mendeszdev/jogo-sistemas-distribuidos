@@ -2,6 +2,7 @@ package br.ucsal.sd.arena.cliente.ui;
 
 import br.ucsal.sd.arena.cliente.rede.ConexaoServidor;
 import br.ucsal.sd.arena.cliente.rede.OuvinteEventosJogo;
+import br.ucsal.sd.arena.cliente.rede.TradutorErros;
 import br.ucsal.sd.arena.compartilhado.dto.EstadoBatalha;
 import br.ucsal.sd.arena.compartilhado.dto.EstadoDraft;
 import br.ucsal.sd.arena.compartilhado.dto.JogadorOnline;
@@ -9,8 +10,6 @@ import br.ucsal.sd.arena.compartilhado.dto.PartidaInfo;
 import br.ucsal.sd.arena.compartilhado.dto.ResultadoPartida;
 import br.ucsal.sd.arena.compartilhado.dto.ResultadoRodada;
 import br.ucsal.sd.arena.compartilhado.dto.StatusJogador;
-import br.ucsal.sd.arena.compartilhado.excecao.JogadorJaEmPartidaException;
-import br.ucsal.sd.arena.compartilhado.excecao.SessaoInvalidaException;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
@@ -26,7 +25,6 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.util.Duration;
 
-import java.rmi.RemoteException;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -144,6 +142,10 @@ public final class TelaLobby implements OuvinteEventosJogo {
         return raiz;
     }
 
+    public String getNome() {
+        return nome;
+    }
+
     public ConexaoServidor getConexao() {
         return conexao;
     }
@@ -206,26 +208,14 @@ public final class TelaLobby implements OuvinteEventosJogo {
                 Platform.runLater(aoSucesso);
             } catch (Exception e) {
                 Platform.runLater(() -> {
-                    mensagem.setText(traduzir(e));
+                    conexao.informarFalha(e); // conexão perdida abre a tela de reconexão
+                    mensagem.setText(TradutorErros.mensagem(e));
                     aoFalhar.run();
                 });
             }
         }, "chamada-remota");
         t.setDaemon(true);
         t.start();
-    }
-
-    private static String traduzir(Exception e) {
-        if (e instanceof JogadorJaEmPartidaException) {
-            return "Você já está na fila ou em uma partida.";
-        }
-        if (e instanceof SessaoInvalidaException) {
-            return "Sessão expirada. Saia e conecte-se novamente.";
-        }
-        if (e instanceof RemoteException) {
-            return "Falha de comunicação com o servidor.";
-        }
-        return "Erro: " + e.getMessage();
     }
 
     // ---------------------------------------------------------------- estado da fila

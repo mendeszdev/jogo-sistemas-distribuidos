@@ -7,6 +7,7 @@ import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
+import br.ucsal.sd.arena.cliente.rede.TradutorErros;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.control.*;
@@ -188,11 +189,12 @@ public final class TelaBatalha {
                 if (encerrada || estado.numeroRodada() != rodadaEnviada) return;
                 pendente = false;
                 enviada = erro == null || erro instanceof ForaDaRodadaException;
+                if (erro != null) conexao.informarFalha(erro); // conexão perdida abre a tela de reconexão
                 if (erro instanceof AcaoInvalidaException) aviso.setText("Ação inválida. Escolha outra ação.");
-                else if (erro instanceof SessaoInvalidaException) { enviada = true; aviso.setText("Sessão expirada. Conecte-se novamente."); }
+                else if (erro instanceof SessaoInvalidaException) { enviada = true; aviso.setText(TradutorErros.mensagem(erro)); }
                 else if (erro instanceof FaseInvalidaException) { enviada = true; aviso.setText("A batalha não está ativa. Aguarde o servidor."); }
                 else if (erro instanceof ForaDaRodadaException) aviso.setText("Ação já enviada ou rodada encerrada. Aguarde o servidor.");
-                else if (erro != null) { enviada = true; aviso.setText("Não foi possível confirmar a ação. Aguarde a próxima atualização do servidor."); }
+                else if (erro != null) { enviada = true; aviso.setText(TradutorErros.mensagem(erro)); }
                 atualizarContador(); desenharAcoes();
             });
         }, "enviar-acao-batalha");

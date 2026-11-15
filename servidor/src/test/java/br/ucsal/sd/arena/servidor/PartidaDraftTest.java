@@ -226,8 +226,7 @@ class PartidaDraftTest {
             String tokenA = servico.conectar("A", callback(eventosA::add));
             String tokenB = servico.conectar("B", callback(eventosB::add));
             assertThrows(SessaoInvalidaException.class, () -> servico.escolherCriatura("invalido", 1));
-            assertThrows(FaseInvalidaException.class, () -> servico.escolherCriatura(tokenA, 1));
-            servico.buscarPartida(tokenA);
+            assertThrows(PartidaInexistenteException.class, () -> servico.escolherCriatura(tokenA, 1));            servico.buscarPartida(tokenA);
             servico.buscarPartida(tokenB);
             servico.escolherCriatura(tokenA, 1);
             assertThrows(CriaturaIndisponivelException.class, () -> servico.escolherCriatura(tokenB, 1));
