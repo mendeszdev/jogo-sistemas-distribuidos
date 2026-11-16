@@ -150,8 +150,7 @@ class TelaDraftTest {
     @Test void relogioDecrementaRessincronizaENaoConcluiFaseSozinho() throws Exception {
         criar(null);
         fx(() -> tela.atualizar(estado(List.of(), Set.of(), 2)));
-        Thread.sleep(1250);
-        fx(() -> assertTrue(texto("00:01")));
+        aguardarTexto("00:01"); // relógio local: tolera atraso do pulso do JavaFX em vez de dormir um tempo fixo
         fx(() -> tela.atualizar(estado(List.of(), Set.of(), 23)));
         fx(() -> {
             assertTrue(texto("00:23"));

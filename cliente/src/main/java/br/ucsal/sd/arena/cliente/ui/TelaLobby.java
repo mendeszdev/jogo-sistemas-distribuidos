@@ -150,8 +150,6 @@ public final class TelaLobby implements OuvinteEventosJogo {
         return conexao;
     }
 
-    public String getNome() { return nome; }
-
     public void buscarNovaPartida() { buscar(); }
 
     /** O que fazer depois de sair do lobby (voltar à tela de conexão). */

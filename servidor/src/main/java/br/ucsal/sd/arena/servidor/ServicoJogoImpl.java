@@ -10,6 +10,7 @@ import br.ucsal.sd.arena.compartilhado.excecao.ForaDaRodadaException;
 import br.ucsal.sd.arena.compartilhado.excecao.JogadorJaEmPartidaException;
 import br.ucsal.sd.arena.compartilhado.excecao.LimiteDeEscolhasException;
 import br.ucsal.sd.arena.compartilhado.excecao.NomeEmUsoException;
+import br.ucsal.sd.arena.compartilhado.excecao.PartidaInexistenteException;
 import br.ucsal.sd.arena.compartilhado.excecao.SessaoInvalidaException;
 import br.ucsal.sd.arena.compartilhado.remoto.ClienteCallback;
 import br.ucsal.sd.arena.compartilhado.remoto.ServicoJogo;
@@ -60,7 +61,7 @@ public class ServicoJogoImpl extends UnicastRemoteObject implements ServicoJogo 
         String token = UUID.randomUUID().toString();
 
         if (tokenPorNome.putIfAbsent(nomeLimpo.toLowerCase(Locale.ROOT), token) != null) {
-            throw new NomeEmUsoException("Nome já em uso: " + nomeLimpo);
+            throw new NomeEmUsoException("O nome \"" + nomeLimpo + "\" já está em uso. Escolha outro.");
         }
         SessaoJogador sessao = new SessaoJogador(nomeLimpo, token, callback);
         lobbyLock.lock();
@@ -102,7 +103,7 @@ public class ServicoJogoImpl extends UnicastRemoteObject implements ServicoJogo 
         lobbyLock.lock();
         try {
             if (!sessao.trocarStatus(StatusJogador.LIVRE, StatusJogador.EM_FILA)) {
-                throw new JogadorJaEmPartidaException("Jogador já está na fila ou em partida");
+                throw new JogadorJaEmPartidaException("Você já está na fila ou em uma partida.");
             }
             fila.addLast(sessao);
             parear();
@@ -127,22 +128,23 @@ public class ServicoJogoImpl extends UnicastRemoteObject implements ServicoJogo 
     }
 
     @Override
-    public void escolherCriatura(String token, int idCriatura) throws RemoteException, SessaoInvalidaException,
+    public void escolherCriatura(String token, int idCriatura) throws RemoteException, SessaoInvalidaException, PartidaInexistenteException,
             FaseInvalidaException, CriaturaIndisponivelException, LimiteDeEscolhasException {
         SessaoJogador sessao = exigirSessao(token);
         Partida partida = sessao.getPartida();
         if (partida == null) {
-            throw new FaseInvalidaException("Jogador não está em uma partida");
+            throw new PartidaInexistenteException("Você não está em uma partida. Ela pode ter sido encerrada.");
         }
         partida.escolherCriatura(sessao, idCriatura);
     }
 
     @Override
-    public void enviarAcao(String token, Acao acao) throws RemoteException, SessaoInvalidaException,
+    public void enviarAcao(String token, Acao acao) throws RemoteException, SessaoInvalidaException, PartidaInexistenteException,
             FaseInvalidaException, ForaDaRodadaException, AcaoInvalidaException {
-        // TODO card 19: com a Partida (cards 14/15), obter a RodadaSimultanea corrente da partida do token e
-        //  chamar rodada.registrarAcao(token, acao); os callbacks saem fora do lock (ver RodadaSimultanea).
-        throw new UnsupportedOperationException("TODO card 19");
+        SessaoJogador sessao = exigirSessao(token);
+        Partida partida = sessao.getPartida();
+        if (partida == null) throw new PartidaInexistenteException("Você não está em uma partida. Ela pode ter sido encerrada.");
+        partida.enviarAcao(sessao, acao);
     }
 
     /**
@@ -160,10 +162,8 @@ public class ServicoJogoImpl extends UnicastRemoteObject implements ServicoJogo 
             // --- card 22 (W.O.): só depois de existir Partida.encerrarPorWO ---
             Partida partida = sessao.getPartida();
             if (partida != null) { // W.O.: o adversário vence e volta a ficar livre
-                SessaoJogador adversario = partida.getAdversario(sessao);
                 if (partida.encerrarPorWO(sessao)) {
-                    adversario.setPartida(null);
-                    adversario.trocarStatus(StatusJogador.EM_PARTIDA, StatusJogador.LIVRE);
+                    liberarPartida(partida);
                 }
             }
             notificarLobby();
@@ -182,7 +182,7 @@ public class ServicoJogoImpl extends UnicastRemoteObject implements ServicoJogo 
     private SessaoJogador exigirSessao(String token) throws SessaoInvalidaException {
         SessaoJogador sessao = token == null ? null : sessoes.get(token);
         if (sessao == null) {
-            throw new SessaoInvalidaException("Sessão inválida");
+            throw new SessaoInvalidaException("Sua sessão é inválida ou expirou. Conecte-se novamente.");
         }
         return sessao;
     }
@@ -195,7 +195,7 @@ public class ServicoJogoImpl extends UnicastRemoteObject implements ServicoJogo 
             boolean okA = a.trocarStatus(StatusJogador.EM_FILA, StatusJogador.EM_PARTIDA);
             boolean okB = b.trocarStatus(StatusJogador.EM_FILA, StatusJogador.EM_PARTIDA);
             if (okA && okB) {
-                Partida partida = new Partida(UUID.randomUUID().toString(), a, b, notificador);
+                Partida partida = new Partida(UUID.randomUUID().toString(), a, b, notificador, this::liberarPartida);
                 a.setPartida(partida);
                 b.setPartida(partida);
                 partida.iniciar();
@@ -219,6 +219,22 @@ public class ServicoJogoImpl extends UnicastRemoteObject implements ServicoJogo 
         List<JogadorOnline> jogadores = jogadoresOnline();
         for (SessaoJogador s : sessoes.values()) {
             notificador.notificar(s, cb -> cb.jogadoresOnlineAtualizados(jogadores));
+        }
+    }
+
+    /** Libera os dois participantes após eliminação ou W.O., sem afetar uma partida posterior. */
+    private void liberarPartida(Partida partida) {
+        lobbyLock.lock();
+        try {
+            for (SessaoJogador jogador : List.of(partida.getJogadorA(), partida.getJogadorB())) {
+                if (jogador.getPartida() == partida) {
+                    jogador.setPartida(null);
+                    jogador.trocarStatus(StatusJogador.EM_PARTIDA, StatusJogador.LIVRE);
+                }
+            }
+            notificarLobby();
+        } finally {
+            lobbyLock.unlock();
         }
     }
 

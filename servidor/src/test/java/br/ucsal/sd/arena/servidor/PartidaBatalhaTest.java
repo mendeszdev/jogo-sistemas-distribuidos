@@ -193,7 +193,7 @@ class PartidaBatalhaTest {
             String tokenB = servico.conectar("Bruno", eventosB.callback());
             assertThrows(SessaoInvalidaException.class,
                     () -> servico.enviarAcao("invalido", new Acao(TipoAcao.ATACAR, 0, 1)));
-            assertThrows(FaseInvalidaException.class,
+            assertThrows(PartidaInexistenteException.class,
                     () -> servico.enviarAcao(tokenA, new Acao(TipoAcao.ATACAR, 0, 1)));
             servico.buscarPartida(tokenA);
             servico.buscarPartida(tokenB);
