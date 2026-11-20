@@ -37,7 +37,10 @@ public final class NotificadorCallbacks {
     /**
      * Agenda o envio e retorna imediatamente. Envios para a mesma sessão são entregues na ordem de
      * disparo (fila serial por sessão); sessões diferentes correm em paralelo no executor.
-     * Falha de envio (RemoteException) é registrada em log e repassada ao {@code aoFalhar}.     */
+     * Falha de comunicação (RemoteException = cliente caiu) é registrada em log e repassada ao
+     * {@code aoFalhar}, que remove a sessão (idempotente; roda fora de qualquer lock). Erro de programação
+     * no callback (RuntimeException) é apenas registrado: não derruba a sessão.
+     */
     public void notificar(SessaoJogador sessao, Envio envio) {
         try {
             sessao.getFilaNotificacoes().submeter(executor, () -> {
@@ -45,13 +48,13 @@ public final class NotificadorCallbacks {
                     envio.enviar(sessao.getCallback());
                 } catch (RemoteException e) {
                     LOG.log(Level.WARNING, "Falha ao notificar callback de " + sessao.getNome(), e);
-                } catch (RuntimeException e) {
-                    LOG.log(Level.SEVERE, "Erro inesperado ao notificar " + sessao.getNome(), e);
                     try {
                         aoFalhar.accept(sessao);
                     } catch (RuntimeException ex) {
                         LOG.log(Level.SEVERE, "Erro ao tratar falha de " + sessao.getNome(), ex);
-                        }
+                    }
+                } catch (RuntimeException e) {
+                    LOG.log(Level.SEVERE, "Erro inesperado ao notificar " + sessao.getNome(), e);
                 }
             });
         } catch (RejectedExecutionException e) {
